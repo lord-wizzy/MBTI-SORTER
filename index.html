@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBTI Sorter</title>
+<style>
+html, body {
+  margin:0; padding:0; height:100%;
+  font-family: 'Segoe UI', sans-serif;
+  display:flex; justify-content:center; align-items:center;
+  overflow:hidden; background:#111;
+}
+canvas { position:fixed; top:0; left:0; width:100%; height:100%; z-index:0; }
+.container {
+  position:relative; z-index:1;
+  background: rgba(255,255,255,0.95);
+  padding:2rem; border-radius:12px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.2);
+  max-width:400px; width:100%; text-align:center;
+  transition: background 0.8s ease;
+}
+h1 { margin-bottom:1rem; font-size:1.5rem; color:#333; }
+.progress-bar { width:100%; background:#e0e0e0; border-radius:8px; margin-bottom:1rem; height:12px; overflow:hidden; }
+.progress { height:100%; width:0%; background:#007BFF; transition:width 0.3s; }
+button {
+  background:#007BFF; color:#fff; border:none; padding:0.8rem 1.5rem; margin:0.5rem;
+  border-radius:8px; cursor:pointer; font-size:1rem; transition: background 0.3s, transform 0.2s;
+}
+button:hover { background:#0056b3; }
+@keyframes bounce { 0%{transform:scale(1);} 30%{transform:scale(1.2);} 50%{transform:scale(0.95);} 70%{transform:scale(1.05);} 100%{transform:scale(1);} }
+button:active { animation:bounce 0.3s; }
+.question { margin-bottom:1rem; color:#555; font-weight:500; }
+.result { margin-top:1rem; font-size:1.2rem; font-weight:bold; color:#333; }
+a { color:#007BFF; text-decoration:none; font-weight:500; }
+a:hover { text-decoration:underline; }
+#welcome { font-size:1.1rem; color:#333; margin-bottom:1rem; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="container">
+  <h1>MBTI Sorter</h1>
+  
+  <div id="welcomeScreen">
+    <div id="welcome">
+      <strong>Discover Your True Self. Connect with Your People.</strong><br>
+      Take this short MBTI quiz to find your personality type and join a group of like-minded individuals.
+    </div>
+    <button id="startBtn">Begin Quiz</button>
+  </div>
+  
+  <div id="quiz" style="display:none;">
+    <div class="progress-bar"><div class="progress" id="progress"></div></div>
+    <div id="question" class="question"></div>
+    <div id="answers"></div>
+    <button id="prevBtn" style="display:none;">Previous Question</button>
+  </div>
+  
+  <div id="result" class="result"></div>
+</div>
+
+<script>
+// ---------- Background ----------
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let w=canvas.width=window.innerWidth;
+let h=canvas.height=window.innerHeight;
+let t=0;
+let bgColor={r:0,g:123,b:255};
+
+function getRandomBgColor(){
+  const colors=[
+    {r:255,g:179,b:186},{r:255,g:223,b:186},{r:255,g:255,b:186},{r:186,g:255,b:201},{r:186,g:225,b:255}
+  ];
+  return colors[Math.floor(Math.random()*colors.length)];
+}
+
+function lerp(a,b,t){ return a + (b-a)*t; }
+
+function draw(){
+  t += 0.01;
+  ctx.clearRect(0,0,w,h);
+  const cols=20, rows=20;
+  for(let i=0;i<cols;i++){
+    for(let j=0;j<rows;j++){
+      const x=(i/cols)*w;
+      const y=(j/rows)*h;
+      const offset=Math.sin(t + i*0.5 + j*0.5)*20;
+      const r=Math.floor(bgColor.r + offset)%256;
+      const g=Math.floor(bgColor.g + offset)%256;
+      const b=Math.floor(bgColor.b + offset)%256;
+      ctx.fillStyle=`rgba(${r},${g},${b},0.5)`;
+      ctx.beginPath();
+      ctx.arc(x+offset, y+offset, 8, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+function changeBgColor(){
+  const newColor = getRandomBgColor();
+  let steps = 30, step=0;
+  const oldColor = {...bgColor};
+  const interval = setInterval(()=>{
+    step++;
+    bgColor.r = lerp(oldColor.r,newColor.r,step/steps);
+    bgColor.g = lerp(oldColor.g,newColor.g,step/steps);
+    bgColor.b = lerp(oldColor.b,newColor.b,step/steps);
+    if(step>=steps) clearInterval(interval);
+  },30);
+}
+
+window.addEventListener('resize',()=>{
+  w=canvas.width=window.innerWidth;
+  h=canvas.height=window.innerHeight;
+});
+
+// ---------- Quiz ----------
+const quizData = [
+  {q:"You prefer to work:",a:[{text:"Alone",type:"I"},{text:"With others",type:"E"}]},
+  {q:"You make decisions based on:",a:[{text:"Logic",type:"T"},{text:"Feelings",type:"F"}]},
+  {q:"You focus on:",a:[{text:"Details",type:"S"},{text:"Big picture",type:"N"}]},
+  {q:"You prefer to:",a:[{text:"Plan ahead",type:"J"},{text:"Go with flow",type:"P"}]}
+];
+
+const groupLinks = {
+  ISTJ:"https://t.me/+w0CBcJuf6PE3ZWQ1",
+  ISFJ:"https://t.me/+WaPnQwZ2axU2YTFl",
+  INFJ:"https://t.me/+gd3fRPrpFMNiMGNl",
+  INTJ:"https://t.me/+k-Ez8isROfQ3YTE1",
+  ISTP:"https://t.me/+0jRvu-Y-Urc1OTc1",
+  ISFP:"https://t.me/+0ShZnDvtraxlOGM9",
+  INFP:"https://t.me/+JU52j6mSa9I0OTY9",
+  INTP:"https://t.me/+5UuM9PdS3wgxYTU1",
+  ESTP:"https://t.me/+JRyJzgsnPdE0MDg1",
+  ESFP:"https://t.me/+spdZHXgbsYg3ZTVl",
+  ENFP:"https://t.me/+zbFN6UgiV1gwNTY9",
+  ENTP:"https://t.me/+mgGDCmsfR0w3YjM1",
+  ESTJ:"https://t.me/+2shzJhOXh4w2N2M9",
+  ESFJ:"https://t.me/+NifzzNrj9aMwZGM1",
+  ENFJ:"https://t.me/+GjN6n-WbECI2MWFl",
+  ENTJ:"https://t.me/+RE7vorryH4Y5MmZl"
+};
+
+let index=0, result={I:0,E:0,T:0,F:0,S:0,N:0,J:0,P:0}, answersHistory=[];
+
+const questionEl=document.getElementById("question");
+const answersEl=document.getElementById("answers");
+const resultEl=document.getElementById("result");
+const prevBtn=document.getElementById("prevBtn");
+const progressEl=document.getElementById("progress");
+const containerEl=document.querySelector(".container");
+
+function getSoftColor(){
+  const r=Math.floor(Math.random()*100+100);
+  const g=Math.floor(Math.random()*100+100);
+  const b=Math.floor(Math.random()*100+100);
+  return `rgba(${r},${g},${b},0.95)`;
+}
+
+function updateProgress(){
+  progressEl.style.width=((answersHistory.length)/quizData.length*100)+"%";
+}
+
+function showQuestion(){
+  if(index>=quizData.length) return showResult();
+  questionEl.textContent = quizData[index].q;
+  answersEl.innerHTML="";
+  quizData[index].a.forEach(ans=>{
+    const btn=document.createElement("button");
+    btn.textContent=ans.text;
+    btn.onclick=()=>{
+      answersHistory[index]=ans.type;
+      calculateResults();
+      index++;
+      updateProgress();
+      containerEl.style.background = getSoftColor();
+      changeBgColor();
+      showQuestion();
+    };
+    answersEl.appendChild(btn);
+  });
+  prevBtn.style.display=index>0?"inline-block":"none";
+}
+
+prevBtn.onclick=()=>{
+  if(index>0){
+    index--;
+    answersHistory.pop();
+    calculateResults();
+    updateProgress();
+    showQuestion();
+  }
+}
+
+function calculateResults(){
+  result={I:0,E:0,T:0,F:0,S:0,N:0,J:0,P:0};
+  answersHistory.forEach(type=>result[type]++);
+}
+
+function showResult(){
+  const personality=[
+    result.I>=result.E?"I":"E",
+    result.S>=result.N?"S":"N",
+    result.T>=result.F?"T":"F",
+    result.J>=result.P?"J":"P"
+  ].join('');
+  document.getElementById("quiz").style.display="none";
+  progressEl.style.width="100%";
+  resultEl.innerHTML=`Your MBTI: <strong>${personality}</strong><br><br>
+    Join your group: <a href="${groupLinks[personality]}" target="_blank">Click here</a>`;
+}
+
+// ---------- Welcome Screen ----------
+const welcomeScreen = document.getElementById("welcomeScreen");
+const startBtn = document.getElementById("startBtn");
+
+startBtn.onclick = ()=>{
+  welcomeScreen.style.display = "none";
+  document.getElementById("quiz").style.display = "block";
+  updateProgress();
+  showQuestion();
+};
+</script>
+</body>
+</html>html>html>
